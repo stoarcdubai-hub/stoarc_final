@@ -2,205 +2,215 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { featuredProjects } from "@/content/projects";
+import { serif } from "@/app/fonts";
+
+/** Visible keyboard focus. */
+const FOCUS =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink";
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** "Dubai, UAE, 2025, 12,000 m²" — skips empty or "—" values. */
+const metaLine = (values: (string | number | undefined)[]) =>
+  values
+    .map((v) => (v === undefined ? "" : String(v).trim()))
+    .filter((v) => v && v !== "—" && v !== "-")
+    .join(", ");
 
 /**
- * Section 2: scroll-driven project showcase.
- * The section pins to the screen; scrolling slides Project 1 → 2 → 3 → 4,
- * then the page continues to the next section.
+ * Section 2: Selected work.
+ * Desktop: the section pins; scrolling down slides the row of projects sideways, with the next
+ * project peeking in from the right, then the page continues.
+ * Phone, and anyone with reduced motion: a normal sideways swipe row that snaps to each project.
+ * The black of the About section above fades into sand as this section comes up.
  * Uses svh so it fits the visible area on iPhone Safari.
- * Phone: photo on top (takes the free space), compact details below.
- * Desktop: photo left, details right (unchanged).
  */
 export default function ProjectsSection() {
   const sectionRef = useRef<HTMLElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const count = featuredProjects.length;
+
+  /** True when the pinned sideways scroll is running (desktop, motion allowed). */
+  const pinned = () =>
+    window.matchMedia("(min-width: 768px)").matches &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
     let raf = 0;
     const update = () => {
+      raf = 0;
       const section = sectionRef.current;
+      const viewport = viewportRef.current;
       const track = trackRef.current;
-      if (!section || !track) return;
+      if (!section || !viewport || !track) return;
       const rect = section.getBoundingClientRect();
-      const scrollable = rect.height - window.innerHeight;
-      const progress = Math.min(1, Math.max(0, -rect.top / scrollable));
-      track.style.transform = `translate3d(${-progress * (count - 1) * 100}vw, 0, 0)`;
-      if (barRef.current) barRef.current.style.transform = `scaleX(${progress})`;
+      const vh = window.innerHeight;
+
+      // Black → sand: dark while the section's top is low on the screen, clear once it reaches the top.
+      if (shadeRef.current) shadeRef.current.style.opacity = String(clamp01(rect.top / vh));
+
+      let progress: number;
+      if (pinned()) {
+        // Pinned: page scroll drives the row sideways.
+        progress = clamp01(-rect.top / (rect.height - vh));
+        const distance = track.scrollWidth - viewport.clientWidth;
+        track.style.transform = `translate3d(${-progress * Math.max(0, distance)}px, 0, 0)`;
+      } else {
+        // Swipe row: its own sideways scroll position.
+        track.style.transform = "";
+        const distance = track.scrollWidth - track.clientWidth;
+        progress = distance > 0 ? clamp01(track.scrollLeft / distance) : 0;
+      }
+
+      if (barRef.current) barRef.current.style.transform = `scaleX(${(progress * (count - 1) + 1) / count})`;
       setActive(Math.round(progress * (count - 1)));
     };
     const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
+      if (!raf) raf = requestAnimationFrame(update);
     };
+
+    const track = trackRef.current;
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    track?.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      track?.removeEventListener("scroll", onScroll);
     };
   }, [count]);
 
-  // Jump to a project when a number is clicked
-  const goTo = (i: number) => {
-    const section = sectionRef.current;
-    if (!section) return;
-    const top = section.offsetTop;
-    const scrollable = section.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + (scrollable * i) / Math.max(1, count - 1), behavior: "smooth" });
-  };
+  /** Bring project i into view (scrolls the page when pinned, the row otherwise). */
+  const goTo = useCallback(
+    (i: number, smooth = true) => {
+      const section = sectionRef.current;
+      const card = cardRefs.current[i];
+      if (!section || !card) return;
+      const behavior = smooth ? "smooth" : "auto";
+      if (pinned()) {
+        const scrollable = section.offsetHeight - window.innerHeight;
+        window.scrollTo({ top: section.offsetTop + (scrollable * i) / Math.max(1, count - 1), behavior });
+      } else {
+        card.scrollIntoView({ behavior, inline: "start", block: "nearest" });
+      }
+    },
+    [count],
+  );
 
-  // Phone meta line: "Dubai, UAE · 2025 · 12,000 m²" — skips empty or "—" values
-  const metaLine = (values: (string | number | undefined)[]) =>
-    values
-      .map((v) => (v === undefined ? "" : String(v).trim()))
-      .filter((v) => v && v !== "—" && v !== "-")
-      .join(" · ");
+  // Left / right arrow keys move between projects when a project is focused.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const next = Math.min(count - 1, Math.max(0, active + (e.key === "ArrowRight" ? 1 : -1)));
+    if (next === active) return;
+    e.preventDefault();
+    cardRefs.current[next]?.focus({ preventScroll: true });
+    goTo(next);
+  };
 
   return (
     <section
       id="projects"
       ref={sectionRef}
-      className="relative bg-sand"
-      style={{ height: `${count * 100}svh` }}
-      aria-label="Our projects"
+      className="relative bg-sand md:h-[var(--pin-h)] md:motion-reduce:h-auto"
+      style={{ "--pin-h": `${count * 100}svh` } as CSSProperties}
+      aria-label="Selected work"
+      onKeyDown={onKeyDown}
     >
-      <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden">
-        {/* Header row */}
-        <div className="mx-auto flex w-full max-w-[1440px] items-end justify-between gap-4 px-6 pt-20 pb-4 md:gap-6 md:px-10 md:pt-28 md:pb-6">
-          <div>
-            <p className="whitespace-nowrap text-[11px] tracking-[0.2em] text-earth md:text-xs">01 — OUR PROJECTS</p>
-            <h2 className="font-display mt-2 whitespace-nowrap text-[26px] font-semibold leading-none md:text-5xl md:leading-tight">
-              Selected work
-            </h2>
-          </div>
-          <div className="flex items-center gap-1.5 md:gap-2" role="tablist" aria-label="Choose project">
-            {featuredProjects.map((p, i) => (
-              <button
-                key={p.slug}
-                type="button"
-                role="tab"
-                aria-selected={active === i}
-                aria-label={`Show ${p.name}`}
-                onClick={() => goTo(i)}
-                className={`flex h-9 w-9 items-center justify-center rounded-full border text-[11px] transition md:h-11 md:w-11 md:text-xs ${
-                  active === i ? "border-ink bg-ink text-sand" : "border-line text-earth hover:border-ink"
-                }`}
-              >
-                {String(i + 1).padStart(2, "0")}
-              </button>
-            ))}
+      <div className="flex flex-col overflow-hidden py-20 md:sticky md:top-0 md:h-[100svh] md:py-0 md:motion-reduce:static md:motion-reduce:h-auto md:motion-reduce:py-20">
+        {/* Header: title left, position + progress right */}
+        <div className="mx-auto flex w-full max-w-[1440px] items-end justify-between gap-6 px-6 pb-6 md:px-10 md:pt-28 md:pb-8">
+          <h2 className={`${serif.className} text-[44px] font-normal leading-none tracking-[-0.02em] md:text-[clamp(56px,6vw,96px)]`}>
+            Selected work
+          </h2>
+          <div className="flex shrink-0 items-center gap-4 pb-2 text-sm text-earth" aria-live="polite">
+            <span className="tabular-nums">
+              {active + 1} / {count}
+            </span>
+            <div className="hidden h-px w-32 bg-line md:block" aria-hidden="true">
+              <div ref={barRef} className="h-px w-full origin-left bg-ink" style={{ transform: `scaleX(${1 / count})` }} />
+            </div>
           </div>
         </div>
 
-        {/* Sliding row of projects */}
-        <div className="relative min-h-0 flex-1">
+        {/* Row of projects */}
+        <div ref={viewportRef} className="relative min-h-0 flex-1">
           <div
             ref={trackRef}
-            className="absolute inset-0 flex will-change-transform"
-            style={{ width: `${count * 100}vw` }}
+            className="flex h-full snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-6 px-6 pb-2 [scrollbar-width:none]
+                       md:w-max md:snap-none md:gap-[4vw] md:overflow-visible md:px-10 md:pb-12 md:will-change-transform
+                       md:motion-reduce:w-auto md:motion-reduce:snap-x md:motion-reduce:overflow-x-auto md:motion-reduce:scroll-px-10"
           >
             {featuredProjects.map((p, i) => {
               const isActive = active === i;
-              const meta = metaLine([p.location, p.year, p.area]);
               return (
-                <article key={p.slug} className="h-full w-screen shrink-0">
-                  <div className="mx-auto grid h-full max-w-[1440px] grid-rows-[1fr_auto] gap-4 px-6 pb-5 md:grid-cols-[1.6fr_1fr] md:grid-rows-1 md:gap-12 md:px-10 md:pb-16">
-                    {/* Image / video — phone: takes all free space */}
-                    <Link
-                      href={`/projects/${p.slug}`}
-                      className={`group relative min-h-0 overflow-hidden rounded-xl bg-line transition duration-700 ${
-                        isActive ? "scale-100 opacity-100" : "scale-[0.94] opacity-60"
-                      }`}
-                    >
-                      <Image
-                        src={p.cover}
-                        alt={`${p.name}, ${p.type} project in ${p.location}`}
-                        fill
-                        sizes="(min-width: 768px) 60vw, 100vw"
-                        className="object-cover"
-                        priority={i === 0}
+                <Link
+                  key={p.slug}
+                  ref={(el) => {
+                    cardRefs.current[i] = el;
+                  }}
+                  href={`/projects/${p.slug}`}
+                  onFocus={(e) => {
+                    // Keyboard focus only (a mouse click shouldn't scroll the page before opening the project)
+                    if (i !== active && e.currentTarget.matches(":focus-visible")) goTo(i);
+                  }}
+                  className={`group flex w-[82vw] shrink-0 snap-start flex-col rounded-lg transition-opacity duration-500 md:h-full md:w-[min(58vw,960px)] ${FOCUS} ${
+                    isActive ? "opacity-100" : "md:opacity-45"
+                  }`}
+                >
+                  {/* Photo — phone 4:5; desktop fills the free height */}
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-line md:aspect-auto md:min-h-0 md:flex-1">
+                    <Image
+                      src={p.cover}
+                      alt={`${p.name}, ${p.type} project in ${p.location}`}
+                      fill
+                      sizes="(min-width: 768px) 58vw, 82vw"
+                      className="object-cover transition duration-700 group-hover:scale-[1.02] motion-reduce:transition-none"
+                      priority={i === 0}
+                    />
+                    {/* Only play a video if this project has one and it's the one in view */}
+                    {isActive && p.video && (
+                      <video
+                        className="absolute inset-0 h-full w-full object-cover"
+                        src={p.video}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        aria-hidden="true"
                       />
-                      {/* Only play a video if this project has one */}
-                      {isActive && p.video && (
-                        <video
-                          className="absolute inset-0 h-full w-full object-cover"
-                          src={p.video}
-                          autoPlay
-                          muted
-                          loop
-                          playsInline
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="absolute left-4 top-4 rounded-full bg-sand/90 px-3 py-1 text-xs tracking-[0.15em] text-ink md:left-5 md:top-5">
-                        {String(i + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
-                      </span>
-                    </Link>
+                    )}
+                  </div>
 
-                    {/* Details */}
-                    <div
-                      className={`flex flex-col justify-center transition duration-700 ${
-                        isActive ? "translate-y-0 opacity-100 delay-200" : "translate-y-6 opacity-0"
-                      }`}
+                  {/* Details */}
+                  <div className="mt-4 md:mt-6 md:grid md:grid-cols-[1fr_minmax(0,22rem)] md:items-start md:gap-10">
+                    <h3
+                      className={`${serif.className} text-[32px] font-normal leading-[0.95] tracking-[-0.01em] md:text-[clamp(36px,3.2vw,56px)]`}
                     >
-                      <p className="text-[11px] tracking-[0.2em] text-earth md:text-xs">{p.type.toUpperCase()}</p>
-                      <h3 className="font-display mt-1.5 text-2xl font-semibold leading-tight md:mt-3 md:text-5xl">
-                        {p.name}
-                      </h3>
-                      <p className="mt-4 hidden text-base leading-relaxed text-ink/80 md:block">{p.summary}</p>
-
-                      {/* Phone: one compact line + small link */}
-                      <div className="mt-2 flex items-center justify-between gap-4 border-t border-line pt-3 text-sm md:hidden">
-                        <span className="truncate text-earth">{meta}</span>
-                        <Link href={`/projects/${p.slug}`} className="shrink-0 text-ink underline-offset-4 hover:underline">
-                          View project →
-                        </Link>
-                      </div>
-
-                      {/* Desktop: full details + button (unchanged) */}
-                      <dl className="mt-8 hidden grid-cols-3 gap-4 border-t border-line pt-5 text-sm md:grid">
-                        <div>
-                          <dt className="text-earth">Location</dt>
-                          <dd className="mt-1">{p.location}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-earth">Year</dt>
-                          <dd className="mt-1">{p.year}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-earth">Area</dt>
-                          <dd className="mt-1">{p.area}</dd>
-                        </div>
-                      </dl>
-
-                      <Link
-                        href={`/projects/${p.slug}`}
-                        className="mt-8 hidden min-h-12 w-fit items-center rounded-full border border-ink px-6 text-sm transition hover:bg-ink hover:text-sand md:inline-flex"
-                      >
-                        View project →
-                      </Link>
+                      {p.name}
+                    </h3>
+                    <div className="mt-2 md:mt-1">
+                      <p className="text-sm text-earth">{metaLine([p.type, p.location, p.year, p.area])}</p>
+                      <p className="mt-2 hidden text-sm leading-relaxed text-ink/75 md:line-clamp-3">{p.summary}</p>
                     </div>
                   </div>
-                </article>
+                </Link>
               );
             })}
           </div>
         </div>
-
-        {/* Progress bar */}
-        <div className="mx-auto w-full max-w-[1440px] px-6 pb-4 md:px-10 md:pb-6">
-          <div className="h-px w-full bg-line">
-            <div ref={barRef} className="h-px w-full origin-left bg-ink" style={{ transform: "scaleX(0)" }} />
-          </div>
-        </div>
       </div>
+
+      {/* Black from the About section fading into sand as this section arrives */}
+      <div ref={shadeRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-ink" style={{ opacity: 0 }} />
     </section>
   );
 }

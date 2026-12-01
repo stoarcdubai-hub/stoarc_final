@@ -8,9 +8,11 @@ import { media } from "@/content/media";
 
 export type ViewMode = "blueprint" | "render";
 
-const NAVY = "#1f3a5f";
-const PAPER = "#f7f4ee";
-const WARM_BG = "#f3ece1";
+/** Dark scene to sit in the black Structure section.
+ *  Blueprint = sand lines on near-black (like a lit drawing). Render = warm building on dark ground. */
+const LINE = "#d9cdb8"; // sand lines (blueprint edges, main grid lines)
+const PAPER = "#121110"; // blueprint surfaces — same near-black as the viewer frame
+const WARM_BG = "#121110"; // render background and fog
 
 /** STOARC's real model (once media.model3d is set). */
 function GlbModel({ url, mode }: { url: string; mode: ViewMode }) {
@@ -23,7 +25,7 @@ function GlbModel({ url, mode }: { url: string; mode: ViewMode }) {
     });
     meshes.forEach((m) => {
       m.material = new THREE.MeshBasicMaterial({ color: PAPER });
-      m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: NAVY })));
+      m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: LINE })));
     });
     return clone;
   }, [scene]);
@@ -68,9 +70,9 @@ function Part({
           <meshStandardMaterial color={color} roughness={0.85} />
         )
       ) : (
-        <meshBasicMaterial color={PAPER} transparent opacity={glass ? 0.25 : 1} />
+        <meshBasicMaterial color={PAPER} transparent opacity={glass ? 0.4 : 1} />
       )}
-      {!r && <Edges color={NAVY} threshold={15} />}
+      {!r && <Edges color={LINE} threshold={15} />}
     </mesh>
   );
 }
@@ -164,7 +166,7 @@ export default function Structure3D({
     >
       <color attach="background" args={[isBlueprint ? PAPER : WARM_BG]} />
       {!isBlueprint && <fog attach="fog" args={[WARM_BG, 22, 45]} />}
-      <hemisphereLight args={["#fff4e0", "#d9c7a4", 0.7]} />
+      <hemisphereLight args={["#fff4e0", "#2a241c", 0.7]} />
       <directionalLight
         position={[8, 12, 6]}
         intensity={1.6}
@@ -184,10 +186,10 @@ export default function Structure3D({
           infiniteGrid
           cellSize={0.5}
           cellThickness={0.5}
-          cellColor="#8a9099"
+          cellColor="#3a3631"
           sectionSize={2.5}
           sectionThickness={1}
-          sectionColor={NAVY}
+          sectionColor="#8a7d68"
           fadeDistance={32}
           fadeStrength={1.5}
         />
@@ -198,14 +200,14 @@ export default function Structure3D({
             infiniteGrid
             cellSize={1}
             cellThickness={0.4}
-            cellColor="#e2d6c2"
+            cellColor="#2a2724"
             sectionSize={5}
             sectionThickness={0.8}
-            sectionColor="#d4c3a6"
+            sectionColor="#4a443c"
             fadeDistance={30}
             fadeStrength={2}
           />
-          <ContactShadows position={[0, 0, 0]} opacity={0.4} scale={24} blur={2.4} far={8} color="#6e5f4b" />
+          <ContactShadows position={[0, 0, 0]} opacity={0.6} scale={24} blur={2.4} far={8} color="#000000" />
         </>
       )}
 

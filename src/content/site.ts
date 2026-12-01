@@ -7,9 +7,9 @@ export const site = {
     "STOARC is an architecture and interiors studio designing homes, workplaces and public spaces.",
   about:
     "[Studio story: when STOARC was founded, by whom, where you are based, and what drives your work.]",
-  address: ["Office 609, Al Qusais Plaza , Damascus St","United Arab Emirates"],
-  phone: "+971 45656436",
-  email: "info@stoarc.ae",
+  address: ["United Arab Emirates"],
+  phone: "",
+  email: "",
   social: [
     { label: "Instagram", href: "https://www.instagram.com/stoarc.uae" },
     { label: "LinkedIn", href: "https://www.linkedin.com/company/stoarc-architectural-consultancy/" },
