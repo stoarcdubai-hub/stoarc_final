@@ -314,15 +314,8 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
           </div>
 
           {/* Photo shown inside the pill — fades out as the section opens */}
-          <div ref={coverRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10 overflow-hidden">
-            {/* Soft blurred copy fills the empty sides of the capsule */}
-            <Image
-              src="/images/about-studio-2.jpg"
-              alt=""
-              fill
-              sizes="100vw"
-              className="scale-110 object-cover opacity-60 blur-xl"
-            />
+          <div ref={coverRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10 overflow-hidden bg-black">
+            {/* Black fills the empty sides of the capsule */}
             {/* The whole photo, fitted inside the capsule without cropping */}
             <Image src="/images/about-studio-2.jpg" alt="" fill sizes="100vw" className="object-contain" />
           </div>

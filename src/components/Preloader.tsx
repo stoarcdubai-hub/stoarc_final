@@ -53,13 +53,14 @@ export default function Preloader() {
       drawingRef.current?.style.setProperty("--p", String(p));
 
       if (p >= 1) {
-        // Hold on 100 for a moment, then lift the screen and start the hero.
+        // Lights on: the windows glow, then hold on the finished house before lifting the screen.
+        if (drawingRef.current) drawingRef.current.dataset.done = "true";
         timer = window.setTimeout(() => {
           played = true;
           html.dataset.loaded = "true";
           html.style.overflow = "";
           setLeaving(true);
-        }, 250);
+        }, 1300);
         return;
       }
       raf = requestAnimationFrame(tick);
@@ -76,20 +77,25 @@ export default function Preloader() {
 
   if (!show) return null;
 
-  // Each line draws in as the count goes up (pathLength=1 → dash offset 1 → 0).
-  const line = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.25,
-    strokeDasharray: 1,
-    strokeDashoffset: "calc(1 - var(--p, 0))",
-  } as const;
+  // Each line draws in during its own slice of the count, so the house is built in order:
+  // ground, walls, floors, glazing. Tones and shadow settle in near the end.
+  const seg = (a: number, b: number) => `clamp(0, (var(--p, 0) - ${a}) / ${b - a}, 1)`;
+  const draw = (a: number, b: number) =>
+    ({
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 0.7,
+      strokeLinecap: "square",
+      strokeDasharray: 1,
+      strokeDashoffset: `calc(1 - ${seg(a, b)})`,
+    }) as const;
+  const tone = (a: number, b: number, color: string) => ({ fill: color, opacity: seg(a, b) });
 
   return (
     <div
       aria-hidden="true"
       data-preloader
-      onTransitionEnd={() => leaving && setShow(false)}
+      onTransitionEnd={(e) => leaving && e.target === e.currentTarget && setShow(false)}
       className={`fixed inset-0 z-[100] bg-sand text-ink transition-transform duration-[900ms] ease-[cubic-bezier(0.7,0,0.2,1)] ${
         leaving ? "-translate-y-full" : ""
       }`}
@@ -99,53 +105,80 @@ export default function Preloader() {
         <style>{`[data-preloader]{display:none}.hero-reveal{opacity:1!important;transform:none!important;filter:none!important}`}</style>
       </noscript>
 
+      {/* Lights on: the windows warm up and glow once the count reaches 100 */}
+      <style>{`
+        [data-house] .lit{opacity:0;transition:opacity 1s ease}
+        [data-house][data-done] .lit{opacity:1}
+      `}</style>
+
       <p
         className={`${serif.className} absolute left-5 top-4 leading-none tracking-[-0.03em] text-[clamp(96px,22vw,320px)] md:left-10 md:top-6`}
       >
-        <span ref={countRef}>0</span>
+        <span ref={countRef} className="tabular-nums">0</span>
         <span className="align-top text-[0.45em]">%</span>
       </p>
 
-      {/* Modern house, drawn like an architect's line sketch */}
+      {/* Modern villa at dusk, drawn like an architect's elevation */}
       <svg
         ref={drawingRef}
-        viewBox="0 0 220 180"
-        className="absolute bottom-6 right-5 w-[150px] md:bottom-10 md:right-10 md:w-[220px]"
+        data-house
+        viewBox="0 0 320 160"
+        className="absolute bottom-10 right-5 w-[88vw] max-w-[420px] overflow-visible md:bottom-14 md:right-12 md:w-[46vw] md:max-w-[640px]"
       >
-        {/* Ground */}
-        <path pathLength={1} style={line} d="M4 168 H216" />
-        {/* Lower volume */}
-        <path pathLength={1} style={line} d="M24 168 V104 H150 V168" />
-        {/* Upper volume, cantilevered */}
-        <path pathLength={1} style={line} d="M60 104 V52 H196 V104 H150" />
-        {/* Flat roof slab */}
-        <path pathLength={1} style={line} d="M52 52 H204" />
-        {/* Door */}
-        <path pathLength={1} style={line} d="M118 168 V124 H136 V168" />
-        {/* Column under the cantilever */}
-        <path pathLength={1} style={line} d="M190 104 V168" />
-        {/* Windows: drawn first, then they light up near the end */}
-        {[
-          { x: 36, y: 116, w: 66, h: 40 },
-          { x: 74, y: 64, w: 50, h: 28 },
-          { x: 134, y: 64, w: 50, h: 28 },
-        ].map((r) => (
-          <rect
-            key={`${r.x}-${r.y}`}
-            x={r.x}
-            y={r.y}
-            width={r.w}
-            height={r.h}
-            pathLength={1}
-            style={{
-              ...line,
-              fill: "#C6A36A",
-              fillOpacity: "clamp(0, calc((var(--p, 0) - 0.7) * 2.5), 0.75)",
-            }}
-          />
-        ))}
-        {/* Tree */}
-        <path pathLength={1} style={line} d="M14 168 V132 M14 140 C2 136 2 116 14 110 C26 116 26 136 14 140" />
+        <defs>
+          <linearGradient id="pl-glass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F7DDAE" />
+            <stop offset="1" stopColor="#E3AE62" />
+          </linearGradient>
+          <radialGradient id="pl-spill">
+            <stop offset="0" stopColor="#E9B66C" stopOpacity="0.45" />
+            <stop offset="1" stopColor="#E9B66C" stopOpacity="0" />
+          </radialGradient>
+          <filter id="pl-blur" x="-30%" y="-80%" width="160%" height="260%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+        </defs>
+
+        {/* Tones: stone walls and the shadow under the cantilever */}
+        <rect x="30" y="96" width="170" height="54" style={tone(0.78, 0.95, "#DCD2C1")} />
+        <rect x="70" y="50" width="220" height="46" style={tone(0.8, 0.96, "#E4DCCD")} />
+        <rect x="30" y="96" width="170" height="9" style={tone(0.84, 0.98, "#B8AB96")} />
+        <rect x="200" y="96" width="90" height="5" style={tone(0.84, 0.98, "#B8AB96")} />
+
+        {/* Glass before the lights come on */}
+        <g style={tone(0.7, 0.85, "#EFE8DC")}>
+          <rect x="44" y="110" width="96" height="32" />
+          <rect x="156" y="112" width="24" height="38" />
+          <rect x="90" y="62" width="180" height="22" />
+        </g>
+
+        {/* Lights on */}
+        <g className="lit">
+          <ellipse cx="110" cy="152" rx="90" ry="6" fill="url(#pl-spill)" />
+          <g filter="url(#pl-blur)" fill="#F0C27E" opacity="0.55">
+            <rect x="44" y="110" width="96" height="32" />
+            <rect x="90" y="62" width="180" height="22" />
+          </g>
+          <g fill="url(#pl-glass)">
+            <rect x="44" y="110" width="96" height="32" />
+            <rect x="156" y="112" width="24" height="38" />
+            <rect x="90" y="62" width="180" height="22" />
+          </g>
+        </g>
+
+        {/* Lines, in building order */}
+        <path pathLength={1} style={draw(0, 0.15)} d="M0 150 H320" />
+        <path pathLength={1} style={draw(0.12, 0.34)} d="M30 150 V96 H200 V150" />
+        <path pathLength={1} style={draw(0.3, 0.44)} d="M22 96 H298" />
+        <path pathLength={1} style={draw(0.38, 0.58)} d="M70 96 V50 H290 V96" />
+        <path pathLength={1} style={draw(0.5, 0.62)} d="M62 50 H298" />
+        <path pathLength={1} style={draw(0.55, 0.65)} d="M276 96 V150" />
+        <rect pathLength={1} style={draw(0.6, 0.76)} x="90" y="62" width="180" height="22" />
+        <rect pathLength={1} style={draw(0.64, 0.8)} x="44" y="110" width="96" height="32" />
+        <path pathLength={1} style={draw(0.68, 0.8)} d="M156 150 V112 H180 V150" />
+        {/* Window frames */}
+        <path pathLength={1} style={draw(0.76, 0.86)} d="M135 62 V84 M180 62 V84 M225 62 V84" />
+        <path pathLength={1} style={draw(0.78, 0.88)} d="M76 110 V142 M108 110 V142" />
       </svg>
     </div>
   );

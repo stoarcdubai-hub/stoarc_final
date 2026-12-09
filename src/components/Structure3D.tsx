@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, type ReactNode, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, ContactShadows, Environment, useGLTF, Center, Edges, Grid } from "@react-three/drei";
@@ -146,6 +146,18 @@ function PlaceholderVilla({ mode }: { mode: ViewMode }) {
   );
 }
 
+/** Sits inside <Suspense>: mounts only once the model and lighting have loaded,
+ *  then waits two frames so the first full-size picture is drawn before we reveal it. */
+function Ready({ onReady }: { onReady: () => void }) {
+  useEffect(() => {
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(onReady);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [onReady]);
+  return null;
+}
+
 export default function Structure3D({
   mode = "render",
   interactive = true,
@@ -157,8 +169,42 @@ export default function Structure3D({
   controlsRef?: RefObject<any>;
 }) {
   const isBlueprint = mode === "blueprint";
+  const [ready, setReady] = useState(false);
+  const markReady = useCallback(() => setReady(true), []);
+
   return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      {/* Shown on the dark frame until the model is ready */}
+      <p
+        aria-hidden={ready}
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "grid",
+          placeItems: "center",
+          margin: 0,
+          fontSize: 14,
+          color: "rgba(217, 205, 184, 0.55)",
+          opacity: ready ? 0 : 1,
+          transition: "opacity 0.6s ease",
+          pointerEvents: "none",
+        }}
+      >
+        Loading model
+      </p>
+
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          opacity: ready ? 1 : 0,
+          transition: "opacity 0.9s ease",
+        }}
+      >
     <Canvas
+      // Measure the real box size, ignoring the scale animation of the "walk in" frame,
+      // so the scene never renders as a small strip in the corner.
+      resize={{ offsetSize: true }}
       shadows={!isBlueprint}
       camera={{ position: [13, 7, 14], fov: 32 }}
       dpr={[1, 1.5]}
@@ -178,6 +224,7 @@ export default function Structure3D({
       <Suspense fallback={null}>
         {media.model3d ? <GlbModel url={media.model3d} mode={mode} /> : <PlaceholderVilla mode={mode} />}
         {!isBlueprint && <Environment preset="sunset" />}
+        <Ready onReady={markReady} />
       </Suspense>
 
       {isBlueprint ? (
@@ -223,5 +270,7 @@ export default function Structure3D({
         autoRotateSpeed={isBlueprint ? 0.35 : 0.5}
       />
     </Canvas>
+      </div>
+    </div>
   );
 }

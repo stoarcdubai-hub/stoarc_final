@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { media } from "@/content/media";
 import { site } from "@/content/site";
 import { mono, sans, serif } from "@/app/fonts";
 import LazyVideo from "./LazyVideo";
@@ -59,7 +58,7 @@ export default function Hero() {
       {/* Background video: plays on all devices (phones and PC).
           Zoomed from top-left to crop out the ✦ mark. */}
       <div className="absolute inset-0" aria-hidden="true">
-        <LazyVideo className="h-full w-full origin-top-left scale-[1.15] object-cover" src={media.hero.video} eager />
+        <LazyVideo className="h-full w-full origin-top-left scale-[1.15] object-cover" src="https://videos.pexels.com/video-files/32917086/14028793_2560_1440_30fps.mp4" eager />
       </div>
 
       {/* Darken so the words and the window stand out */}
@@ -86,7 +85,7 @@ export default function Hero() {
           {/* eager = starts downloading immediately; zoomed to crop out the ✦ mark */}
           <LazyVideo
             className="absolute inset-0 h-full w-full origin-top-left scale-[1.15] object-cover transition duration-700 group-hover:scale-[1.2] motion-reduce:transition-none motion-reduce:group-hover:scale-[1.15]"
-            src={media.hero.insetVideo}
+            src="https://videos.pexels.com/video-files/19728708/19728708-uhd_2560_1440_50fps.mp4"
             eager
           />
           <div className="absolute inset-0 bg-ink/25" aria-hidden="true" />
@@ -103,11 +102,11 @@ export default function Hero() {
           </Link>
         </div>
 
-        {/* Middle word(s) — right of the window */}
+        {/* Middle word(s) — right of the window, sitting on its bottom edge; shares a left edge with the sentence */}
         {middle && (
           <span
             aria-hidden="true"
-            className={`${word} justify-self-end md:col-span-3 md:col-start-10 md:row-start-2 md:self-center md:justify-self-start`}
+            className={`${word} justify-self-end md:col-span-4 md:col-start-9 md:row-start-2 md:self-end md:justify-self-start`}
           >
             <Letters text={middle} start={tMiddle} />
           </span>
@@ -123,12 +122,12 @@ export default function Hero() {
         {/* Short sentence — next to the last word */}
         <p
           style={{ transitionDelay: `${tRest + 150}ms` }}
-          className={`${sans.className} ${REVEAL} max-w-xs text-base leading-relaxed text-sand/90 md:col-span-3 md:col-start-9 md:row-start-3 md:self-start md:pt-10 2xl:text-lg`}
+          className={`${sans.className} ${REVEAL} max-w-xs text-base leading-relaxed text-sand/90 md:col-span-3 md:col-start-9 md:row-start-3 md:self-start md:pt-8 2xl:text-lg`}
         >
           Homes, workplaces and public spaces designed with lasting materials and quiet clarity.
         </p>
 
-        {/* Bottom bar: scroll hint left, main button centre */}
+        {/* Bottom bar: scroll hint left */}
         <div
           style={{ transitionDelay: `${tRest + 300}ms` }}
           className={`${mono.className} ${REVEAL} hidden items-end gap-3 text-xs uppercase tracking-[0.12em] text-sand/70 md:col-span-2 md:row-start-4 md:flex`}
@@ -136,18 +135,6 @@ export default function Hero() {
         >
           <span className="h-10 w-px animate-pulse bg-sand/70 motion-reduce:animate-none" />
           Scroll
-        </div>
-        {/* Wrapper carries the entrance delay, so the button's own hover stays instant */}
-        <div
-          style={{ transitionDelay: `${tRest + 300}ms` }}
-          className={`${REVEAL} md:col-span-4 md:col-start-5 md:row-start-4 md:self-end md:justify-self-center`}
-        >
-          <Link
-            href="/projects"
-            className={`${mono.className} ${FOCUS} inline-flex min-h-12 w-fit items-center rounded-full border border-sand/60 bg-ink/30 px-7 text-xs uppercase tracking-[0.12em] text-sand backdrop-blur-sm transition hover:bg-sand hover:text-ink`}
-          >
-            View projects
-          </Link>
         </div>
       </div>
       </HeroScroll>
