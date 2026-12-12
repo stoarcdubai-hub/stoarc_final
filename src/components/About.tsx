@@ -2,8 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Inter_Tight } from "next/font/google";
 import { useEffect, useRef, useState } from "react";
-import { serif } from "@/app/fonts";
+
+/** Nordå-style grotesk. Tight tracking on big type, uppercase labels. */
+const sans = Inter_Tight({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap" });
 
 type TabKey = "history" | "mission" | "vision";
 
@@ -43,20 +46,24 @@ const stats = [
 
 /** Share of the pinned scroll spent opening the section out of the pill; the rest is the photo 2 slide. */
 const REVEAL_END = 0.6;
-/** Visible keyboard focus for the tabs and links. */
+/** Visible keyboard focus — monochrome, like the rest of the section. */
 const FOCUS =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A36A]";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]";
+/** Small uppercase label style used for tabs, stat labels, caption and link. */
+const LABEL = "text-[13px] font-medium uppercase tracking-[0.02em]";
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Gentle ease: soft start and end, no sudden jump in the middle. */
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
 
-/** Section 4: About Our Journey.
+/** Section 4: About Our Journey — Nordå style.
+ *  White page, black ink, one tight grotesk; big numbers under thin rules that count up.
  *  Intro: big "About ( pill ) our journey" title. The pill is a window onto the section.
- *  Scroll: the section pins, the whole About section opens out of the pill to full screen,
+ *  Scroll: the section pins, opens out of the pill to full screen,
  *  then photo 2 slides up over photo 1, then the page continues.
  *  Phone: heading → photo → caption → tabs → short text + Read more → stats → link.
- *  Desktop: big italic headline across the top; photo on the left, story, stats and link on the right. */
+ *  Desktop: big headline across the top; photo on the left, story, stats and link on the right. */
 export default function About({ showMoreLink = true }: { showMoreLink?: boolean }) {
   const [tab, setTab] = useState<TabKey>("history");
   const [expanded, setExpanded] = useState(false);
@@ -72,9 +79,11 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
   const coverRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLDivElement>(null);
   const secondRef = useRef<HTMLDivElement>(null);
+  const numRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   // Pinned scroll: while the section is held in place, progress 0 → 1
   // first opens the section out of the pill, then swaps photo 1 for photo 2.
+  // The stat numbers count up once the section is fully open.
   useEffect(() => {
     const section = sectionRef.current;
     const sticky = stickyRef.current;
@@ -88,14 +97,33 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
     if (!section || !sticky || !spacer || !intro || !pill || !reveal || !cover || !first || !second) return;
 
     const desktop = window.matchMedia("(min-width: 768px)");
-    // Reduced motion: no capsule opening or photo slide — the section is simply shown open.
+    // Reduced motion: no capsule opening, photo slide or count-up — everything is simply shown.
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
+    let counted = false;
+    const countRafs: number[] = [];
+
+    // Numbers are server-rendered at their final value (good without JS); reset to 0 for the count.
+    const nums = numRefs.current.filter(Boolean) as HTMLSpanElement[];
+    if (!still.matches) nums.forEach((el) => (el.textContent = "0"));
+
+    const countUp = () => {
+      nums.forEach((el) => {
+        const end = Number(el.dataset.count);
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const p = clamp01((now - t0) / 1600);
+          el.textContent = String(Math.round(end * easeOutQuart(p)));
+          if (p < 1) countRafs.push(requestAnimationFrame(step));
+        };
+        countRafs.push(requestAnimationFrame(step));
+      });
+    };
 
     const update = () => {
       raf = 0;
       const vh = window.innerHeight;
-      // Phone: pin with the heading at the top (as in the design).
+      // Phone: pin with the heading at the top.
       // Desktop: pin vertically centred; if taller than the screen, centre it anyway.
       const top = desktop.matches ? Math.min(0, (vh - sticky.offsetHeight) / 2) : 0;
       sticky.style.top = `${top}px`;
@@ -133,6 +161,12 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
       // Photo 2 slides up once the section is fully open.
       second.style.clipPath = `inset(${(1 - slide) * 100}% 0 0 0)`;
       first.style.transform = still.matches ? "" : `scale(${1 + slide * 0.06})`;
+
+      // Count the stats up the first time the section is open.
+      if (!counted && open >= 0.98) {
+        counted = true;
+        if (!still.matches) countUp();
+      }
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -145,6 +179,7 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (raf) cancelAnimationFrame(raf);
+      countRafs.forEach(cancelAnimationFrame);
     };
   }, []);
 
@@ -154,7 +189,7 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
   };
 
   return (
-    <section ref={sectionRef} id="about" className="relative bg-sand">
+    <section ref={sectionRef} id="about" className={`${sans.className} relative bg-white text-[#0a0a0a]`}>
       {/* Pinned box */}
       <div ref={stickyRef} className="sticky top-0">
         {/* Intro title — sits behind the section; the pill is where the section shows through */}
@@ -163,36 +198,35 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 flex h-screen items-center px-6 md:px-10"
         >
-          <p
-            className={`${serif.className} mx-auto w-full max-w-[1440px] text-[clamp(64px,15vw,200px)] font-normal leading-[0.9] tracking-[-0.02em]`}
-          >
+          <p className="mx-auto w-full max-w-[1440px] text-[clamp(64px,14vw,200px)] font-medium leading-[0.95] tracking-[-0.05em]">
             About{" "}
             <span
               ref={pillRef}
               className="inline-block h-[0.72em] w-[1.5em] rounded-full align-middle"
             />{" "}
-            our journey
+            our journey.
           </p>
         </div>
 
         {/* The full About section — clipped to the pill, opens to full screen while pinned */}
         <div
           ref={revealRef}
-          className="relative flex min-h-screen items-center bg-ink text-sand"
+          className="relative flex min-h-screen items-center bg-white"
           style={{ clipPath: "inset(50% 50% 50% 50%)" }}
         >
+          {/* Small "+" marker in the margin, as on Nordå */}
+          <span aria-hidden="true" className="absolute left-6 top-24 hidden text-3xl font-light leading-none md:left-10 md:block">
+            +
+          </span>
+
           <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-y-8 px-6 py-16 md:grid-cols-12 md:gap-x-8 md:gap-y-0 md:px-10 md:pt-28 md:pb-12">
-            {/* Big italic headline — overlaps the photo on desktop, like an editorial spread */}
-            <h2
-              className={`${serif.className} reveal relative z-10 text-[clamp(56px,8.5vw,148px)] md:text-[clamp(64px,6.6vw,120px)] font-normal italic leading-[0.88] tracking-[-0.03em] md:col-span-12 md:row-start-1`}
-            >
-              About our
-              <span className="block pl-[14vw] md:pl-[16%]">journey</span>
+            {/* Headline — big, tight, flush left */}
+            <h2 className="reveal text-[clamp(52px,13vw,96px)] font-medium leading-[1] tracking-[-0.045em] md:col-span-12 md:col-start-1 md:row-start-1 md:text-[clamp(64px,6.4vw,118px)]">
+              About our journey.
             </h2>
 
-            {/* Photos — phone: height follows photo 1, no crop; desktop: frame on the left under the headline.
-                Photo 2 slides up while pinned. */}
-            <div className="reveal relative overflow-hidden rounded-xl bg-line md:col-span-6 md:col-start-1 md:row-start-2 md:mt-8 md:aspect-[7/6] md:max-h-[52vh] md:w-full md:rounded-none">
+            {/* Photos — square corners. Photo 2 slides up while pinned. */}
+            <div className="reveal relative overflow-hidden bg-neutral-200 md:col-span-6 md:col-start-1 md:row-start-2 md:mt-12 md:aspect-[7/6] md:max-h-[50vh] md:w-full">
               <div ref={firstRef} className="will-change-transform md:absolute md:inset-0">
                 <Image
                   src="/images/about-studio.jpg"
@@ -218,15 +252,18 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
               </div>
             </div>
 
-            {/* Photo caption — says what the photo is */}
-            <p className="-mt-5 text-sm leading-snug text-sand/60 md:col-span-6 md:col-start-1 md:row-start-3 md:mt-3">
-              Restaurant Design of the Year 2026, Design Middle East Awards
+            {/* Photo caption — award left, organiser right */}
+            <p
+              className={`${LABEL} -mt-5 flex flex-col gap-1 leading-snug md:col-span-6 md:col-start-1 md:row-start-3 md:mt-4 md:flex-row md:justify-between md:gap-6`}
+            >
+              <span>Restaurant Design of the Year 2026</span>
+              <span className="text-neutral-500">Design Middle East Awards</span>
             </p>
 
             {/* Story column */}
-            <div className="reveal md:col-span-5 md:col-start-8 md:row-start-2 md:row-span-2 md:pt-8">
-              {/* Tabs — plain text, active one underlined */}
-              <div className="flex gap-6" role="tablist" aria-label="About STOARC">
+            <div className="reveal md:col-span-5 md:col-start-8 md:row-start-2 md:row-span-2 md:pt-12">
+              {/* Tabs — uppercase, active one underlined in black */}
+              <div className="flex gap-8" role="tablist" aria-label="About STOARC">
                 {tabs.map((t) => (
                   <button
                     key={t.key}
@@ -236,10 +273,10 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
                     aria-selected={tab === t.key}
                     aria-controls="about-panel"
                     onClick={() => changeTab(t.key)}
-                    className={`min-h-11 border-b pb-1 text-sm transition md:min-h-0 ${FOCUS} ${
+                    className={`${LABEL} min-h-11 border-b-[1.5px] pb-1 transition md:min-h-0 ${FOCUS} ${
                       tab === t.key
-                        ? "border-[#C6A36A] text-sand"
-                        : "border-transparent text-sand/50 hover:text-sand"
+                        ? "border-[#0a0a0a] opacity-100"
+                        : "border-transparent opacity-[0.35] hover:opacity-100"
                     }`}
                   >
                     {t.label}
@@ -247,27 +284,27 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
                 ))}
               </div>
 
-              {/* Tab content — first line indented, like a printed page */}
+              {/* Tab content */}
               <div
                 id="about-panel"
                 role="tabpanel"
                 aria-labelledby={`tab-${tab}`}
                 key={tab}
-                className="mt-5 animate-[fadeIn_0.5s_ease] md:min-h-[150px]"
+                className="mt-6 animate-[fadeIn_0.5s_ease] md:min-h-[150px]"
               >
                 {current.paragraphs.map((p, i) => (
                   <p
                     key={p}
-                    className={`mb-3 text-[15px] leading-relaxed text-sand/80 md:block md:text-base ${
-                      i === 0 ? "indent-[25%]" : ""
-                    } ${i > 0 && !expanded ? "hidden" : ""}`}
+                    className={`mb-4 text-[16px] leading-[1.7] md:block md:text-[17px] ${
+                      i > 0 && !expanded ? "hidden" : ""
+                    }`}
                   >
                     {p}
                   </p>
                 ))}
                 {current.quote && (
                   <blockquote
-                    className={`${serif.className} mt-4 border-l border-sand/40 pl-4 text-xl italic text-sand md:mt-5 md:block md:text-2xl ${
+                    className={`mt-5 border-l-[1.5px] border-[#0a0a0a] pl-4 text-2xl font-medium leading-tight tracking-[-0.03em] md:block md:text-3xl ${
                       expanded ? "" : "hidden"
                     }`}
                   >
@@ -280,7 +317,7 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
                   <button
                     type="button"
                     onClick={() => setExpanded((v) => !v)}
-                    className={`mt-1 text-sm text-sand underline underline-offset-4 md:hidden ${FOCUS}`}
+                    className={`${LABEL} mt-1 underline underline-offset-4 md:hidden ${FOCUS}`}
                     aria-expanded={expanded}
                   >
                     {expanded ? "Show less" : "Read more"}
@@ -288,34 +325,55 @@ export default function About({ showMoreLink = true }: { showMoreLink?: boolean 
                 )}
               </div>
 
-              {/* Stats — thin rule, no boxes */}
-              <div className="mt-8 grid grid-cols-3 gap-4 border-t border-sand/20 pt-5">
-                {stats.map((s) => (
-                  <div key={s.label}>
-                    <p className={`${serif.className} text-[36px] leading-none md:text-[44px]`}>{s.value}</p>
-                    <p className="mt-2 text-sm text-sand/60">
-                      <span className="md:hidden">{s.short}</span>
-                      <span className="hidden md:inline">{s.label}</span>
-                    </p>
-                  </div>
-                ))}
+              {/* Stats — each under its own thin rule, big numbers that count up */}
+              <div className="mt-12 grid grid-cols-3 gap-5 md:gap-8">
+                {stats.map((s, i) => {
+                  const n = parseInt(s.value, 10);
+                  const suffix = s.value.replace(/^\d+/, "");
+                  return (
+                    <div key={s.label} className="border-t-[1.5px] border-[#0a0a0a] pt-4">
+                      <p
+                        className="flex items-start text-[clamp(40px,11vw,56px)] font-medium leading-none tracking-[-0.05em] tabular-nums md:text-[clamp(52px,4.8vw,84px)]"
+                        aria-label={s.value}
+                      >
+                        <span
+                          ref={(el) => {
+                            numRefs.current[i] = el;
+                          }}
+                          data-count={n}
+                          aria-hidden="true"
+                        >
+                          {n}
+                        </span>
+                        <span aria-hidden="true" className="ml-0.5 mt-[0.08em] text-[0.45em] tracking-normal">
+                          {suffix}
+                        </span>
+                      </p>
+                      <p className={`${LABEL} mt-3`} title={s.label}>
+                        {s.short}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
 
-              {/* More about us — underlined text link. Hidden on the /about page itself. */}
+              {/* More about us — uppercase link; the rule retracts on hover. Hidden on /about itself. */}
               {showMoreLink && (
                 <Link
                   href="/about"
-                  className={`mt-8 inline-flex min-h-11 items-center border-b border-sand pb-1 text-base transition hover:border-[#C6A36A] hover:text-[#C6A36A] ${FOCUS}`}
+                  className={`${LABEL} group relative mt-12 inline-flex min-h-11 items-center gap-3 pb-1 text-[15px] after:absolute after:bottom-0 after:left-0 after:h-[1.5px] after:w-full after:origin-right after:bg-current after:transition-transform after:duration-500 hover:after:scale-x-0 ${FOCUS}`}
                 >
                   More about us
+                  <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1.5">
+                    →
+                  </span>
                 </Link>
               )}
             </div>
           </div>
 
           {/* Photo shown inside the pill — fades out as the section opens */}
-          <div ref={coverRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10 overflow-hidden bg-black">
-            {/* Black fills the empty sides of the capsule */}
+          <div ref={coverRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10 overflow-hidden bg-[#0a0a0a]">
             {/* The whole photo, fitted inside the capsule without cropping */}
             <Image src="/images/about-studio-2.jpg" alt="" fill sizes="100vw" className="object-contain" />
           </div>
