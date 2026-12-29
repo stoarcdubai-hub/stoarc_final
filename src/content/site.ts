@@ -11,7 +11,7 @@ export const site = {
   phone: "",
   email: "",
   /** Business profile PDF: the file is in the public folder. */
-  profile: { href: "/stoarc-business-profile.pdf", size: "16 MB" },
+  profile: { href: "/stoarc-business-profile.pdf", size: "46 MB" },
   social: [
     { label: "Instagram", href: "https://www.instagram.com/stoarc.uae" },
     { label: "LinkedIn", href: "https://www.linkedin.com/company/stoarc-architectural-consultancy/" },
