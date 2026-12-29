@@ -7,8 +7,8 @@ export const site = {
     "STOARC is an architecture and interiors studio designing homes, workplaces and public spaces.",
   about:
     "[Studio story: when STOARC was founded, by whom, where you are based, and what drives your work.]",
-  address: ["United Arab Emirates"],
-  phone: "",
+  address: ["Ayat Plaza, Al Qusais", "Dubai, United Arab Emirates"],
+  phone: "+971 52 958 9669",
   email: "",
   /** Business profile PDF: the file is in the public folder. */
   profile: { href: "/stoarc-business-profile.pdf?v=2", size: "46 MB" },
