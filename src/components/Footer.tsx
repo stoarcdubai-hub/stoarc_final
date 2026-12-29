@@ -40,7 +40,7 @@ export default function Footer() {
         </h2>
         <a
           href={`mailto:${site.email}`}
-          className="mt-6 inline-flex items-center gap-2 text-lg text-[#C6A36A] underline-offset-4 hover:underline"
+          className="mt-6 inline-flex items-center gap-2 text-lg text-gold underline-offset-4 hover:underline"
         >
           {site.email} <span aria-hidden="true">→</span>
         </a>
@@ -56,7 +56,7 @@ export default function Footer() {
 
           {/* Studio */}
           <div>
-            <p className="text-xs tracking-[0.2em] text-[#C6A36A]">STUDIO</p>
+            <p className="text-xs tracking-[0.2em] text-gold">STUDIO</p>
             <address className="mt-4 not-italic leading-relaxed text-muted">
               {site.address.map((line) => (
                 <span key={line} className="block">
@@ -68,18 +68,26 @@ export default function Footer() {
 
           {/* Contact */}
           <div>
-            <p className="text-xs tracking-[0.2em] text-[#C6A36A]">CONTACT</p>
+            <p className="text-xs tracking-[0.2em] text-gold">CONTACT</p>
             <a href={`tel:${tel}`} className="mt-4 block text-muted transition hover:text-sand">
               {site.phone}
             </a>
             <a href={`mailto:${site.email}`} className="mt-1 block text-muted transition hover:text-sand">
               {site.email}
             </a>
+            <a
+              href={site.profile.href}
+              target="_blank"
+              rel="noopener"
+              className="mt-4 inline-block text-sand underline decoration-gold underline-offset-4 transition hover:text-gold"
+            >
+              Business profile
+            </a>
           </div>
 
           {/* Follow */}
           <div>
-            <p className="text-xs tracking-[0.2em] text-[#C6A36A]">FOLLOW</p>
+            <p className="text-xs tracking-[0.2em] text-gold">FOLLOW</p>
             <div className="mt-4 flex gap-3">
               {site.social.map((s) => (
                 <a
@@ -89,7 +97,7 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   aria-label={`STOARC on ${s.label}`}
                   title={s.label}
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 text-sand transition hover:border-[#C6A36A] hover:bg-[#C6A36A] hover:text-ink"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 text-sand transition hover:border-gold hover:bg-gold hover:text-ink"
                 >
                   <SocialIcon label={s.label} />
                 </a>

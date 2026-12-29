@@ -45,7 +45,7 @@ export default function AboutPage() {
       {/* 1. Page intro */}
       <section className="bg-sand pt-40 pb-16 md:pt-48 md:pb-24">
         <div className="mx-auto max-w-[1440px] px-6 md:px-10">
-          <p className="text-xs tracking-[0.2em] text-earth">ABOUT STOARC</p>
+          <p className="text-xs tracking-[0.2em] text-maroon/70">ABOUT STOARC</p>
           <h1 className="font-display mt-4 max-w-5xl text-5xl font-semibold leading-[1.02] tracking-tight md:text-8xl">
             Designing spaces that inspire the human spirit
           </h1>
@@ -65,7 +65,7 @@ export default function AboutPage() {
       {/* 4. Services */}
       <section className="bg-sand">
         <div className="mx-auto max-w-[1440px] px-6 py-24 md:px-10 md:py-32">
-          <p className="text-xs tracking-[0.2em] text-earth">WHAT WE DO</p>
+          <p className="text-xs tracking-[0.2em] text-maroon/70">WHAT WE DO</p>
           <h2 className="font-display mt-3 mb-14 text-4xl font-semibold md:text-6xl">Services</h2>
           <div className="border-t border-line">
             {services.map((s) => (
@@ -73,7 +73,7 @@ export default function AboutPage() {
                 key={s.n}
                 className="reveal grid gap-4 border-b border-line py-8 md:grid-cols-[80px_1fr_1.4fr] md:items-baseline md:gap-10"
               >
-                <span className="text-sm text-earth">{s.n}</span>
+                <span className="text-sm text-maroon/70">{s.n}</span>
                 <h3 className="font-display text-2xl font-semibold md:text-3xl">{s.name}</h3>
                 <p className="text-ink/80">{s.text}</p>
               </div>
@@ -85,14 +85,14 @@ export default function AboutPage() {
       {/* 5. Process */}
       <section className="bg-white">
         <div className="mx-auto max-w-[1440px] px-6 py-24 md:px-10 md:py-32">
-          <p className="text-xs tracking-[0.2em] text-earth">HOW WE WORK</p>
+          <p className="text-xs tracking-[0.2em] text-maroon/70">HOW WE WORK</p>
           <h2 className="font-display mt-3 mb-14 text-4xl font-semibold md:text-6xl">From brief to handover</h2>
           <ol className="grid gap-0 sm:grid-cols-2 lg:grid-cols-6">
             {process.map((p) => (
-              <li key={p.n} className="reveal border-t-2 border-line py-6 pr-6 transition-colors hover:border-[#C6A36A]">
-                <span className="font-display text-4xl font-semibold text-[#C6A36A]">{p.n}</span>
+              <li key={p.n} className="reveal border-t-2 border-line py-6 pr-6 transition-colors hover:border-gold">
+                <span className="font-display text-4xl font-semibold text-maroon">{p.n}</span>
                 <strong className="mt-3 block text-lg font-semibold">{p.name}</strong>
-                <span className="mt-1 block text-sm text-earth">{p.text}</span>
+                <span className="mt-1 block text-sm text-maroon/70">{p.text}</span>
               </li>
             ))}
           </ol>

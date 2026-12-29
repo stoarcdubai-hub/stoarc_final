@@ -76,10 +76,10 @@ export default async function ProjectPage({ params }: Props) {
 
       <div className="mx-auto grid max-w-[1440px] gap-12 px-6 py-24 md:grid-cols-3 md:px-10">
         <dl className="grid grid-cols-2 gap-6 text-sm md:grid-cols-1">
-          <div><dt className="text-earth">Location</dt><dd className="mt-1">{project.location}</dd></div>
-          <div><dt className="text-earth">Year</dt><dd className="mt-1">{project.year}</dd></div>
-          <div><dt className="text-earth">Type</dt><dd className="mt-1">{project.type}</dd></div>
-          <div><dt className="text-earth">Area</dt><dd className="mt-1">{project.area}</dd></div>
+          <div><dt className="text-maroon/70">Location</dt><dd className="mt-1">{project.location}</dd></div>
+          <div><dt className="text-maroon/70">Year</dt><dd className="mt-1">{project.year}</dd></div>
+          <div><dt className="text-maroon/70">Type</dt><dd className="mt-1">{project.type}</dd></div>
+          <div><dt className="text-maroon/70">Area</dt><dd className="mt-1">{project.area}</dd></div>
         </dl>
         <p className="text-xl leading-relaxed md:col-span-2 md:text-2xl">{project.summary}</p>
       </div>
@@ -108,7 +108,7 @@ export default async function ProjectPage({ params }: Props) {
           href={`/projects/${next.slug}`}
           className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-16 md:px-10"
         >
-          <span className="text-sm text-earth">Next project</span>
+          <span className="text-sm text-maroon/70">Next project</span>
           <span className="font-display text-3xl font-semibold md:text-5xl">{next.name} →</span>
         </Link>
       </div>

@@ -1,38 +1,201 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ElementRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, ContactShadows, Environment, useGLTF, Center, Edges, Grid } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls, ContactShadows, Environment, Lightformer, useGLTF, Edges, Grid } from "@react-three/drei";
 import { media } from "@/content/media";
 
 export type ViewMode = "blueprint" | "render";
+export type ViewControls = ElementRef<typeof OrbitControls>;
 
-/** Dark scene to sit in the black Structure section.
- *  Blueprint = sand lines on near-black (like a lit drawing). Render = warm building on dark ground. */
-const LINE = "#d9cdb8"; // sand lines (blueprint edges, main grid lines)
-const PAPER = "#121110"; // blueprint surfaces — same near-black as the viewer frame
-const WARM_BG = "#121110"; // render background and fog
+/** Dark brown scene for the Structure section.
+ *  Blueprint = beige lines on brown. Render = lit building on a brown ground. */
+const LINE = "#c6b286"; // blueprint edges
+const PAPER = "#452520"; // blueprint surfaces, same brown as the viewer frame
+const WARM_BG = "#452520"; // render background and fog
+const GRID_FAINT = "#5f4134"; // beige at about 20% over brown
+const GRID_STRONG = "#7f644e"; // beige at about 45% over brown
 
-/** STOARC's real model (once media.model3d is set). */
-function GlbModel({ url, mode }: { url: string; mode: ViewMode }) {
+/** Phones and tablets use a lighter copy of the model, saved next to the original. */
+const modelUrl = (lite: boolean) => (lite ? media.model3d?.replace(/\.glb$/, "-phone.glb") : media.model3d);
+
+/** Where the camera looks from: slightly above, facing the building's longer side. */
+const VIEW_LONG_Z = new THREE.Vector3(0.82, 0.42, 0.5).normalize();
+const VIEW_LONG_X = new THREE.Vector3(0.5, 0.42, 0.82).normalize();
+/** The opening turn, in radians and seconds. It plays once. */
+const TURN = 0.7;
+const TURN_TIME = 1.8;
+/** Size of the placeholder villa: width, height, depth. */
+const VILLA_SIZE = new THREE.Vector3(13.5, 6, 8);
+
+/** Finished blueprint copies, so switching back and forth is instant after the first time. */
+const blueprintCache = new WeakMap<THREE.Object3D, THREE.Object3D>();
+
+/** Tracing edges is slow, so this runs only when Blueprint is first opened.
+ *  Repeated objects (trees, chairs) that share a shape are traced once. */
+function getBlueprint(scene: THREE.Object3D) {
+  const cached = blueprintCache.get(scene);
+  if (cached) return cached;
+  const clone = scene.clone(true);
+  const surface = new THREE.MeshBasicMaterial({ color: PAPER, toneMapped: false });
+  const line = new THREE.LineBasicMaterial({ color: LINE, toneMapped: false });
+  const edges = new Map<THREE.BufferGeometry, THREE.EdgesGeometry>();
+  const meshes: THREE.Mesh[] = [];
+  clone.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  meshes.forEach((m) => {
+    let edge = edges.get(m.geometry);
+    if (!edge) {
+      edge = new THREE.EdgesGeometry(m.geometry, 20);
+      edges.set(m.geometry, edge);
+    }
+    m.material = surface;
+    m.add(new THREE.LineSegments(edge, line));
+  });
+  blueprintCache.set(scene, clone);
+  return clone;
+}
+
+/** STOARC's real model (once media.model3d is set), centred and standing on the ground. */
+function GlbModel({ url, mode, playing }: { url: string; mode: ViewMode; playing: boolean }) {
   const { scene } = useGLTF(url);
-  const blueprint = useMemo(() => {
-    const clone = scene.clone(true);
-    const meshes: THREE.Mesh[] = [];
-    clone.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-    });
-    meshes.forEach((m) => {
-      m.material = new THREE.MeshBasicMaterial({ color: PAPER });
-      m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: LINE })));
-    });
-    return clone;
+  const { size, offset } = useMemo(() => {
+    const box = new THREE.Box3().setFromObject(scene);
+    const c = box.getCenter(new THREE.Vector3());
+    return { size: box.getSize(new THREE.Vector3()), offset: [-c.x, -box.min.y, -c.z] as [number, number, number] };
   }, [scene]);
   return (
-    <Center>
-      <primitive object={mode === "blueprint" ? blueprint : scene} />
-    </Center>
+    <>
+      <group position={offset}>
+        <primitive object={mode === "blueprint" ? getBlueprint(scene) : scene} />
+      </group>
+      <Stage size={size} mode={mode} playing={playing} />
+    </>
+  );
+}
+
+/** Fits the whole building in the frame, whatever the screen shape, and lays the ground under it. */
+function Stage({ size, mode, playing }: { size: THREE.Vector3; mode: ViewMode; playing: boolean }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const controls = useThree((s) => s.controls) as ViewControls | null;
+  const aspect = useThree((s) => s.size.width / s.size.height);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  const turn = useRef({ t: 0, done: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+  const isBlueprint = mode === "blueprint";
+  const extent = Math.max(size.x, size.z);
+
+  useLayoutEffect(() => {
+    if (!controls) return;
+    const target = new THREE.Vector3(0, size.y / 2, 0);
+    const VIEW = size.z > size.x ? VIEW_LONG_Z : VIEW_LONG_X;
+    const right = new THREE.Vector3(0, 1, 0).cross(VIEW).normalize();
+    const up = VIEW.clone().cross(right);
+    const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    // The nearest distance at which every corner of the building is inside the frame
+    let d = 0;
+    for (const x of [-0.5, 0.5])
+      for (const y of [-0.5, 0.5])
+        for (const z of [-0.5, 0.5]) {
+          const corner = new THREE.Vector3(x * size.x, y * size.y, z * size.z);
+          const depth = corner.dot(VIEW);
+          d = Math.max(
+            d,
+            depth + Math.abs(corner.dot(right)) / (tanY * aspect),
+            depth + Math.abs(corner.dot(up)) / tanY,
+          );
+        }
+    d *= 1.06;
+    camera.near = d / 100;
+    camera.far = d * 8;
+    camera.position.copy(target).addScaledVector(VIEW, d);
+    camera.updateProjectionMatrix();
+    controls.target.copy(target);
+    controls.minDistance = d * 0.4;
+    controls.maxDistance = d * 1.3;
+    controls.update();
+    controls.saveState();
+    // Start a little to the side, so the opening turn ends exactly on this view
+    if (!turn.current.done && turn.current.t === 0) {
+      camera.position.sub(target).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -TURN).add(target);
+      controls.update();
+    }
+    invalidate();
+  }, [camera, controls, aspect, size, invalidate]);
+
+  // Fog fades the ground only; it starts behind the building, so the trees stay clear
+  useLayoutEffect(() => {
+    scene.fog = isBlueprint ? null : new THREE.Fog(WARM_BG, extent * 3.5, extent * 7);
+    invalidate();
+    return () => {
+      scene.fog = null;
+    };
+  }, [scene, isBlueprint, extent, invalidate]);
+
+  // Opening turn: plays once when the frame comes into view, and stops as soon as someone takes over
+  useEffect(() => {
+    if (!controls) return;
+    const stop = () => {
+      turn.current.done = true;
+    };
+    controls.addEventListener("start", stop);
+    return () => controls.removeEventListener("start", stop);
+  }, [controls]);
+  useEffect(() => {
+    if (playing) invalidate();
+  }, [playing, invalidate]);
+  useFrame((_, delta) => {
+    const s = turn.current;
+    if (!playing || s.done || !controls) return;
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+    const before = ease(s.t);
+    s.t = Math.min(1, s.t + Math.min(delta, 0.05) / TURN_TIME);
+    const angle = (ease(s.t) - before) * TURN;
+    camera.position.sub(controls.target).applyAxisAngle(THREE.Object3D.DEFAULT_UP, angle).add(controls.target);
+    controls.update();
+    if (s.t >= 1) s.done = true;
+    else invalidate();
+  });
+
+  return (
+    <>
+      {!isBlueprint && (
+        <ContactShadows
+          frames={1}
+          position={[0, 0, 0]}
+          opacity={0.6}
+          scale={extent * 1.6}
+          blur={2}
+          far={size.y}
+          color="#000000"
+        />
+      )}
+      <Grid
+        position={[0, -extent * 0.0005, 0]}
+        infiniteGrid
+        cellSize={extent / 40}
+        cellThickness={0.4}
+        cellColor={GRID_FAINT}
+        sectionSize={extent / 8}
+        sectionThickness={0.9}
+        sectionColor={GRID_STRONG}
+        fadeDistance={extent * 4}
+        fadeStrength={2}
+      />
+    </>
   );
 }
 
@@ -160,116 +323,102 @@ function Ready({ onReady }: { onReady: () => void }) {
 
 export default function Structure3D({
   mode = "render",
-  interactive = true,
+  lite = false,
   controlsRef,
 }: {
   mode?: ViewMode;
-  interactive?: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  controlsRef?: RefObject<any>;
+  /** Phones and tablets: use the lighter model. */
+  lite?: boolean;
+  controlsRef?: RefObject<ViewControls | null>;
 }) {
   const isBlueprint = mode === "blueprint";
   const [ready, setReady] = useState(false);
   const markReady = useCallback(() => setReady(true), []);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(false);
+  const [inView, setInView] = useState(false);
+  const url = modelUrl(lite);
+
+  // Never draw while the viewer is off screen; start the opening turn once enough of it shows
+  useEffect(() => {
+    if (!wrapRef.current) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        setOnScreen(e.isIntersecting);
+        if (e.intersectionRatio >= 0.4) setInView(true);
+      },
+      { threshold: [0, 0.4] },
+    );
+    io.observe(wrapRef.current);
+    return () => io.disconnect();
+  }, []);
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      {/* Shown on the dark frame until the model is ready */}
+    <div ref={wrapRef} className="relative h-full w-full">
       <p
         aria-hidden={ready}
-        style={{
-          position: "absolute",
-          inset: 0,
-          display: "grid",
-          placeItems: "center",
-          margin: 0,
-          fontSize: 14,
-          color: "rgba(217, 205, 184, 0.55)",
-          opacity: ready ? 0 : 1,
-          transition: "opacity 0.6s ease",
-          pointerEvents: "none",
-        }}
+        className={`pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand transition-opacity duration-500 ${ready ? "opacity-0" : ""}`}
       >
-        Loading model
+        Loading 3D model…
       </p>
 
       <div
-        style={{
-          width: "100%",
-          height: "100%",
-          opacity: ready ? 1 : 0,
-          transition: "opacity 0.9s ease",
-        }}
+        className={`h-full w-full cursor-grab transition-opacity duration-700 active:cursor-grabbing ${ready ? "" : "opacity-0"}`}
       >
-    <Canvas
-      // Measure the real box size, ignoring the scale animation of the "walk in" frame,
-      // so the scene never renders as a small strip in the corner.
-      resize={{ offsetSize: true }}
-      shadows={!isBlueprint}
-      camera={{ position: [13, 7, 14], fov: 32 }}
-      dpr={[1, 1.5]}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-    >
-      <color attach="background" args={[isBlueprint ? PAPER : WARM_BG]} />
-      {!isBlueprint && <fog attach="fog" args={[WARM_BG, 22, 45]} />}
-      <hemisphereLight args={["#fff4e0", "#2a241c", 0.7]} />
-      <directionalLight
-        position={[8, 12, 6]}
-        intensity={1.6}
-        color="#ffe2b8"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-      />
-
-      <Suspense fallback={null}>
-        {media.model3d ? <GlbModel url={media.model3d} mode={mode} /> : <PlaceholderVilla mode={mode} />}
-        {!isBlueprint && <Environment preset="sunset" />}
-        <Ready onReady={markReady} />
-      </Suspense>
-
-      {isBlueprint ? (
-        <Grid
-          position={[0, -0.001, 0]}
-          infiniteGrid
-          cellSize={0.5}
-          cellThickness={0.5}
-          cellColor="#3a3631"
-          sectionSize={2.5}
-          sectionThickness={1}
-          sectionColor="#8a7d68"
-          fadeDistance={32}
-          fadeStrength={1.5}
-        />
-      ) : (
-        <>
-          <Grid
-            position={[0, -0.002, 0]}
-            infiniteGrid
-            cellSize={1}
-            cellThickness={0.4}
-            cellColor="#2a2724"
-            sectionSize={5}
-            sectionThickness={0.8}
-            sectionColor="#4a443c"
-            fadeDistance={30}
-            fadeStrength={2}
+        <Canvas
+          shadows={!url && !isBlueprint}
+          camera={{ position: [13, 7, 14], fov: 32 }}
+          dpr={[1, 1.5]}
+          // "demand": a new picture is drawn only when something moves
+          frameloop={onScreen || !ready ? "demand" : "never"}
+          gl={{ antialias: true }}
+        >
+          <color attach="background" args={[isBlueprint ? PAPER : WARM_BG]} />
+          <hemisphereLight args={["#fff4e0", "#2a241c", 0.7]} />
+          <directionalLight
+            position={[8, 12, 6]}
+            intensity={1.6}
+            color="#ffe2b8"
+            castShadow={!url}
+            shadow-mapSize={[1024, 1024]}
           />
-          <ContactShadows position={[0, 0, 0]} opacity={0.6} scale={24} blur={2.4} far={8} color="#000000" />
-        </>
-      )}
 
-      <OrbitControls
-        ref={controlsRef}
-        enabled={interactive}
-        target={[0, 2.2, 0]}
-        enablePan={false}
-        minDistance={9}
-        maxDistance={26}
-        maxPolarAngle={Math.PI / 2.1}
-        autoRotate
-        autoRotateSpeed={isBlueprint ? 0.35 : 0.5}
-      />
-    </Canvas>
+          <Suspense fallback={null}>
+            {url ? (
+              <GlbModel url={url} mode={mode} playing={inView && ready} />
+            ) : (
+              <>
+                <PlaceholderVilla mode={mode} />
+                <Stage size={VILLA_SIZE} mode={mode} playing={inView && ready} />
+              </>
+            )}
+            {!isBlueprint && (
+              /* Warm studio lighting made in the browser: nothing to download */
+              <Environment resolution={64} frames={1}>
+                <Lightformer form="rect" intensity={2.2} color="#ffe2b8" position={[8, 6, 6]} scale={[10, 8, 1]} />
+                <Lightformer form="rect" intensity={1} color="#ffffff" position={[-8, 5, -4]} scale={[10, 8, 1]} />
+                <Lightformer
+                  form="rect"
+                  intensity={1.2}
+                  color="#fff4e0"
+                  position={[0, 10, 0]}
+                  rotation-x={Math.PI / 2}
+                  scale={[12, 12, 1]}
+                />
+              </Environment>
+            )}
+            <Ready onReady={markReady} />
+          </Suspense>
+
+          {/* No wheel zoom: scrolling over the model always scrolls the page */}
+          <OrbitControls
+            ref={controlsRef}
+            makeDefault
+            enablePan={false}
+            enableZoom={false}
+            maxPolarAngle={Math.PI / 2.1}
+          />
+        </Canvas>
       </div>
     </div>
   );

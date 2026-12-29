@@ -46,7 +46,7 @@ export default function Hero() {
   const tLast = tMiddle + middle.length * STEP + 150;
   const tRest = tLast + last.length * STEP + 100;
 
-  const word = `${serif.className} block font-normal leading-[0.85] tracking-[-0.02em] text-sand text-[clamp(64px,16vw,96px)] md:text-[clamp(80px,10.5vw,190px)]`;
+  const word = `${serif.className} block font-normal leading-[0.85] tracking-[-0.02em] text-sand text-[clamp(46px,14vw,80px)] md:text-[clamp(60px,7.8vw,140px)]`;
 
   return (
     <section className="relative min-h-[100svh] w-full overflow-hidden bg-ink text-white">

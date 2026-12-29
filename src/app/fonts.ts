@@ -1,18 +1,27 @@
-import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import { Instrument_Serif, Jost, Playfair_Display } from "next/font/google";
 
 /** Shared fonts — load each once here and import where needed.
- *  To swap a font, change it in this file only. */
+ *  To swap a font, change it in this file only.
+ *  Free stand-ins: Playfair Display → Juana, Jost → Izmir, Instrument Serif → Editorial New. */
 
-/** Display serif: hero words, About headline, quotes, stat numbers. */
-export const serif = Instrument_Serif({
+/** Headings and large text. */
+export const serif = Playfair_Display({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-stoarc-heading",
+  display: "swap",
+});
+
+/** Body text and project details. */
+export const sans = Jost({ subsets: ["latin"], variable: "--font-stoarc-body", display: "swap" });
+
+/** Small uppercase links and labels use the body font too. */
+export const mono = sans;
+
+/** Quotes and small accents. */
+export const accent = Instrument_Serif({
   subsets: ["latin"],
   weight: "400",
   style: ["normal", "italic"],
   display: "swap",
 });
-
-/** Clean sans for sentences. */
-export const sans = Inter({ subsets: ["latin"], display: "swap" });
-
-/** Typewriter-style mono for small uppercase links and buttons. */
-export const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], display: "swap" });

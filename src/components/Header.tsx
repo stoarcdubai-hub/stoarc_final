@@ -26,7 +26,7 @@ export default function Header() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 px-4 pt-3 md:pt-4">
       <div
-        className={`mx-auto grid max-w-[720px] grid-cols-[1fr_auto] items-center rounded-full border border-[#C6A36A]/60 py-1 pl-4 pr-1 shadow-[0_6px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl transition-colors duration-500 md:grid-cols-[1fr_auto_1fr] ${
+        className={`mx-auto grid max-w-[720px] grid-cols-[1fr_auto] items-center rounded-full border border-gold/60 py-1 pl-4 pr-1 shadow-[0_6px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl transition-colors duration-500 md:grid-cols-[1fr_auto_1fr] ${
           overVideo ? "bg-white/10 text-white" : "bg-sand/60 text-ink"
         }`}
       >
@@ -43,8 +43,8 @@ export default function Header() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-3 py-1.5 transition hover:bg-[#C6A36A]/15 ${
-                  active ? "bg-[#C6A36A]/20" : ""
+                className={`rounded-full px-3 py-1.5 transition hover:bg-gold/15 ${
+                  active ? "bg-gold/20" : ""
                 }`}
               >
                 {item.label}
@@ -57,7 +57,7 @@ export default function Header() {
         <div className="flex justify-end">
           <Link
             href="#contact"
-            className="hidden min-h-8 items-center rounded-full border border-[#C6A36A]/70 px-4 text-xs transition hover:bg-[#C6A36A] hover:text-ink md:inline-flex"
+            className="hidden min-h-8 items-center rounded-full border border-gold/70 px-4 text-xs transition hover:bg-gold hover:text-ink md:inline-flex"
           >
             Contact
           </Link>
@@ -77,10 +77,10 @@ export default function Header() {
       {open && (
         <nav
           aria-label="Mobile"
-          className="mx-auto mt-2 flex max-w-[720px] flex-col gap-1 rounded-3xl border border-[#C6A36A]/60 bg-sand/80 p-3 text-ink backdrop-blur-xl md:hidden"
+          className="mx-auto mt-2 flex max-w-[720px] flex-col gap-1 rounded-3xl border border-gold/60 bg-sand/80 p-3 text-ink backdrop-blur-xl md:hidden"
         >
           {site.nav.map((item) => (
-            <Link key={item.href} href={item.href} className="rounded-2xl px-4 py-2.5 text-lg hover:bg-[#C6A36A]/15">
+            <Link key={item.href} href={item.href} className="rounded-2xl px-4 py-2.5 text-lg hover:bg-gold/15">
               {item.label}
             </Link>
           ))}

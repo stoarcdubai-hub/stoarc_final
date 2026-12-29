@@ -1,128 +1,137 @@
 "use client";
 
-import { useState } from "react";
-import { Building2, Sprout, Building, House, Wrench, Plus } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { pillars, pillarsHeading } from "@/content/pillars";
+import PillarDrawing from "./PillarDrawing";
 
-type Pillar = { n: string; name: string; text: string; Icon: LucideIcon };
+const EASE = "ease-[cubic-bezier(0.65,0,0.2,1)] motion-reduce:transition-none";
 
-const pillars: Pillar[] = [
-  {
-    n: "01",
-    name: "Stoarc.Green",
-    text: "Integrating nature, landscape and ecological thinking into the built environment.",
-    Icon: Building2,
-  },
-  {
-    n: "02",
-    name: "Stoarc.CO2",
-    text: "Reducing the carbon impact of the built environment through informed design decisions and material selection.",
-    Icon: Sprout,
-  },
-  {
-    n: "03",
-    name: "Stoarc.Sustainable",
-    text: "Integrating environmental responsibility and building performance into the architectural design process.",
-    Icon: Building,
-  },
-  {
-    n: "04",
-    name: "Stoarc.Code",
-    text: "Integrating computational thinking, digital technologies and intelligent workflows into the design process.",
-    Icon: House,
-  },
-  {
-    n: "05",
-    name: "Stoarc.Materials",
-    text: "Exploring the relationship between materiality, sustainability, technology, craftsmanship and architectural expression.",
-    Icon: Wrench,
-  },
-];
+/** "Stoarc.Green" → two lines, "Stoarc." and "Green", so every name fits its arch. */
+const nameLines = (name: string) => {
+  const dot = name.indexOf(".");
+  return dot < 0 ? [name] : [name.slice(0, dot + 1), name.slice(dot + 1)];
+};
 
-/** The five STOARC pillars.
- *  Phone/tablet: compact tap-to-open list that fits one screen.
- *  Desktop (lg): 5 columns with big numbers — unchanged. */
+/** The five STOARC pillars as a colonnade: a row of arches.
+ *  Desktop: beige arches; the one you point at, click or tab to turns brown,
+ *  widens a little and shows its text. It always keeps the shape of an arch.
+ *  Phone/tablet: the same five as a tap-to-open list.
+ *  All text lives in src/content/pillars.ts. */
 export default function Pillars() {
   const [open, setOpen] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // Hold the drawings until the arches are on screen
+  useEffect(() => {
+    if (!listRef.current) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    io.observe(listRef.current);
+    return () => io.disconnect();
+  }, []);
+
+  // Phones can close the open item; on desktop one arch always stays open
+  const select = (i: number) => {
+    const desktop = window.matchMedia("(min-width: 1024px)").matches;
+    setOpen(!desktop && open === i ? -1 : i);
+  };
 
   return (
-    <section id="pillars" className="bg-white">
-      <div className="mx-auto max-w-[1440px] px-6 py-12 md:px-10 md:py-28">
-        <div className="reveal mb-6 md:mb-16">
-          <p className="text-[11px] tracking-[0.25em] text-earth md:text-xs md:tracking-[0.2em]">OUR APPROACH</p>
-          <h2 className="font-display mt-2 max-w-2xl text-[28px] font-semibold leading-tight md:mt-3 md:text-5xl">
-            Five ways we think about building
-          </h2>
-        </div>
+    <section id="pillars" className="bg-white text-maroon">
+      <div className="mx-auto max-w-[1440px] px-6 py-16 md:px-10 md:py-24">
+        <h2 className="reveal font-display mb-8 text-[32px] leading-[1.1] tracking-[-0.02em] text-balance md:text-5xl xl:mb-10 xl:text-6xl">
+          {pillarsHeading}
+        </h2>
 
-        {/* ───── Phone / tablet: tap-to-open list ───── */}
-        <ul className="reveal border-t border-line lg:hidden">
-          {pillars.map(({ n, name, text, Icon }, i) => {
+        <ul
+          ref={listRef}
+          className="flex flex-col border-t border-line lg:h-[clamp(440px,66vh,600px)] lg:flex-row lg:gap-4 lg:border-t-0"
+        >
+          {pillars.map(({ id, name, text, drawing }, i) => {
             const isOpen = open === i;
             return (
-              <li key={n} className="border-b border-line">
-                <button
-                  type="button"
-                  onClick={() => setOpen(isOpen ? -1 : i)}
-                  aria-expanded={isOpen}
-                  aria-controls={`pillar-${n}`}
-                  className="flex w-full items-center gap-4 py-4 text-left"
-                >
-                  <span className="w-6 shrink-0 text-[11px] tracking-[0.15em] text-earth">{n}</span>
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors duration-300 ${
-                      isOpen ? "border-[#C6A36A] bg-sand" : "border-line"
-                    }`}
+              <li
+                key={id}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse" && window.matchMedia("(min-width: 1024px)").matches) setOpen(i);
+                }}
+                className={`relative overflow-hidden border-b border-line transition-[flex-grow,background-color,color] duration-500 lg:flex lg:min-w-0 lg:basis-0 lg:flex-col lg:justify-end lg:rounded-t-full lg:border-b-0 lg:pb-9 ${EASE} ${
+                  isOpen ? "bg-maroon text-white lg:grow-[2]" : "lg:grow lg:bg-gold"
+                }`}
+              >
+                <h3 className="font-display">
+                  {/* On desktop the button covers the whole arch */}
+                  <button
+                    type="button"
+                    onClick={() => select(i)}
+                    aria-expanded={isOpen}
+                    aria-controls={`pillar-${id}`}
+                    aria-label={name}
+                    className="flex min-h-[68px] w-full cursor-pointer items-center justify-between gap-4 px-5 text-left text-xl focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current
+                               lg:flex-col lg:justify-end lg:gap-5 lg:px-0 lg:text-center lg:text-2xl lg:leading-tight lg:after:absolute lg:after:inset-0 lg:after:rounded-t-full lg:after:content-[''] lg:focus-visible:outline-none lg:focus-visible:after:outline-2 lg:focus-visible:after:-outline-offset-[6px] lg:focus-visible:after:outline-current"
                   >
-                    <Icon className="h-[18px] w-[18px] text-ink" strokeWidth={1.4} aria-hidden="true" />
-                  </span>
-                  <span className="font-display flex-1 text-[17px] font-semibold">{name}</span>
-                  <Plus
-                    className={`h-4 w-4 shrink-0 text-[#B8874B] transition-transform duration-300 ${
-                      isOpen ? "rotate-45" : ""
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
+                    <PillarDrawing
+                      name={drawing}
+                      drawn={seen}
+                      className={`hidden h-28 w-28 shrink-0 transition-colors duration-500 lg:block xl:h-36 xl:w-36 ${
+                        isOpen ? "text-gold" : "text-maroon"
+                      }`}
+                    />
+                    <span>
+                      {nameLines(name).map((line) => (
+                        <span key={line} className="lg:block">
+                          {line}
+                        </span>
+                      ))}
+                    </span>
+                    <Plus
+                      className={`h-5 w-5 shrink-0 transition-transform duration-300 lg:hidden motion-reduce:transition-none ${
+                        isOpen ? "rotate-45 text-gold" : ""
+                      }`}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </h3>
 
                 <div
-                  id={`pillar-${n}`}
-                  className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+                  id={`pillar-${id}`}
+                  aria-hidden={!isOpen}
+                  className={`grid transition-[grid-template-rows] duration-500 ${EASE} ${
                     isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <p className="pb-4 pl-[88px] pr-6 text-sm leading-relaxed text-earth">{text}</p>
+                    <div
+                      className={`flex flex-col items-center px-5 pb-8 transition-opacity motion-reduce:transition-none lg:px-0 lg:pb-0 ${
+                        isOpen ? "opacity-100 delay-200 duration-500" : "opacity-0 duration-150"
+                      }`}
+                    >
+                      <PillarDrawing
+                        name={drawing}
+                        drawn={seen && isOpen}
+                        className="mb-6 h-44 w-44 text-gold lg:hidden"
+                      />
+                      {/* Fixed width on desktop, so the text never re-wraps while the arch moves */}
+                      <p className="max-w-[36ch] text-center text-base leading-relaxed lg:w-[250px] lg:pt-4 lg:text-[15px] lg:leading-normal xl:w-[280px] xl:text-base">
+                        {text}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </li>
             );
           })}
         </ul>
-
-        {/* ───── Desktop: 5 columns (unchanged) ───── */}
-        <div className="hidden border-t border-line lg:grid lg:grid-cols-5">
-          {pillars.map(({ n, name, text, Icon }) => (
-            <article
-              key={n}
-              className="reveal group flex flex-col items-center border-r border-line px-6 py-12 text-center last:border-r-0"
-            >
-              <span className="font-display text-8xl font-semibold leading-none text-line transition-colors duration-500 group-hover:text-earth">
-                {n}
-              </span>
-              <span className="my-8 h-px w-full bg-line" />
-
-              <span className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-line transition-colors duration-500 group-hover:border-earth group-hover:bg-sand">
-                <Icon className="h-9 w-9 text-ink" strokeWidth={1.25} aria-hidden="true" />
-              </span>
-
-              <div className="mt-8 min-w-0">
-                <h3 className="font-display text-2xl font-semibold">{name}</h3>
-                <p className="mx-auto mt-4 max-w-[280px] text-sm leading-relaxed text-earth">{text}</p>
-              </div>
-            </article>
-          ))}
-        </div>
       </div>
     </section>
   );

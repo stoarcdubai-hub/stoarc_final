@@ -45,9 +45,9 @@ export default function ProjectCard({ project }: { project: Project; index?: num
       </div>
       <div className="mt-4 flex items-baseline justify-between gap-4">
         <h3 className="font-display text-xl font-semibold md:text-2xl">{project.name}</h3>
-        <span className="text-sm text-earth">{project.year}</span>
+        <span className="text-sm text-maroon/70">{project.year}</span>
       </div>
-      <p className="mt-1 text-sm text-earth">
+      <p className="mt-1 text-sm text-maroon/70">
         {project.type} · {project.location}
       </p>
     </Link>

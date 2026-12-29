@@ -1,13 +1,21 @@
 @import "tailwindcss";
 
-/* STOARC palette: Sand + White, Ink text, Earth accent */
+/* STOARC palette: three colours only
+   Chocolate brown RAL 8017 #452520, beige RAL 1001 #c6b286, cream RAL 9001 #fdf4e3 */
 @theme {
-  --color-sand: #ece6d8;
-  --color-white: #ffffff;
-  --color-ink: #1c1b19;
-  --color-earth: #6e5f4b;
-  --color-line: #d9d1c1;
-  --color-muted: #bdb5a5;
+  --color-maroon: #452520;
+  --color-gold: #c6b286;
+  --color-white: #fdf4e3;
+
+  /* Existing names, kept so current components pick up the new colours */
+  --color-sand: #fdf4e3;   /* page background */
+  --color-paper: #fdf4e3;  /* blueprint background */
+  --color-ink: #452520;    /* text and dark sections */
+  --color-navy: #452520;   /* blueprint linework and panels */
+  --color-earth: #c6b286;  /* accent */
+  --color-line: #c6b286;   /* borders and dividers */
+  --color-muted: #c6b286;  /* secondary details */
+  --color-grey: #c6b286;   /* blueprint labels */
 
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-display: var(--font-heading), system-ui, sans-serif;
@@ -15,8 +23,8 @@
 
 html,
 body {
-  background: var(--color-sand);
-  color: var(--color-ink);
+  background: var(--color-white);
+  color: var(--color-maroon);
 }
 
 /* Lenis smooth scroll */
@@ -45,26 +53,22 @@ html.lenis body {
     transition: none;
   }
 }
-/* ===== BLUEPRINT LAYER (navy linework, muted grey, warm white) ===== */
-@theme {
-  --color-navy: #1f3a5f;
-  --color-grey: #8a9099;
-  --color-paper: #f7f4ee;
-}
+
+/* ===== BLUEPRINT LAYER (maroon linework, gold grid, white) ===== */
 
 /* Fine drafting grid: 24px minor, 120px major */
 .bp-grid {
   background-image:
-    linear-gradient(to right, rgb(31 58 95 / 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(31 58 95 / 0.08) 1px, transparent 1px),
-    linear-gradient(to right, rgb(31 58 95 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(31 58 95 / 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgb(198 178 134 / 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(198 178 134 / 0.22) 1px, transparent 1px),
+    linear-gradient(to right, rgb(198 178 134 / 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(198 178 134 / 0.1) 1px, transparent 1px);
   background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
 }
 .bp-grid-light {
   background-image:
-    linear-gradient(to right, rgb(247 244 238 / 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(247 244 238 / 0.14) 1px, transparent 1px);
+    linear-gradient(to right, rgb(198 178 134 / 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(198 178 134 / 0.16) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
@@ -122,4 +126,15 @@ a:focus-visible .bp-layer {
   .bp-draw :is(path, line, rect, polyline, circle) { stroke-dashoffset: 0; transition: none; }
   .dim-line { transform: none; transition: none; }
   .bp-scan { animation: none; display: none; }
+}
+
+/* ===== FONTS (loaded in src/app/fonts.ts) ===== */
+body {
+  --font-sans: var(--font-stoarc-body), system-ui, sans-serif;
+  --font-mono: var(--font-stoarc-body), system-ui, sans-serif;
+  --font-display: var(--font-stoarc-heading), Georgia, serif;
+  font-variant-numeric: lining-nums;
+}
+.font-display {
+  font-weight: 500;
 }

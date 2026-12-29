@@ -131,7 +131,7 @@ export default function ProjectsSection() {
           <h2 className={`${serif.className} text-[44px] font-normal leading-none tracking-[-0.02em] md:text-[clamp(56px,6vw,96px)]`}>
             Selected work
           </h2>
-          <div className="flex shrink-0 items-center gap-4 pb-2 text-sm text-earth" aria-live="polite">
+          <div className="flex shrink-0 items-center gap-4 pb-2 text-sm text-maroon/70" aria-live="polite">
             <span className="tabular-nums">
               {active + 1} / {count}
             </span>
@@ -198,7 +198,7 @@ export default function ProjectsSection() {
                       {p.name}
                     </h3>
                     <div className="mt-2 md:mt-1">
-                      <p className="text-sm text-earth">{metaLine([p.type, p.location, p.year, p.area])}</p>
+                      <p className="text-sm text-maroon/70">{metaLine([p.type, p.location, p.year, p.area])}</p>
                       <p className="mt-2 hidden text-sm leading-relaxed text-ink/75 md:line-clamp-3">{p.summary}</p>
                     </div>
                   </div>
