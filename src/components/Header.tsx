@@ -31,9 +31,7 @@ export default function Header() {
         }`}
       >
         {/* Logo */}
-        <Link href="/" className="font-display text-xs font-semibold tracking-[0.3em] md:text-sm">
-          {site.name}
-        </Link>
+        <span aria-hidden="true" />
 
         {/* Centre links */}
         <nav aria-label="Main" className="hidden items-center text-xs md:flex">
