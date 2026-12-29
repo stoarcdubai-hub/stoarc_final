@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { site } from "@/content/site";
-import { mono, sans, serif } from "@/app/fonts";
+import { sans, serif } from "@/app/fonts";
 import LazyVideo from "./LazyVideo";
 import HeroScroll from "./HeroScroll";
 import Preloader from "./Preloader";
@@ -30,23 +30,17 @@ function Letters({ text, start }: { text: string; start: number }) {
 /** Visible keyboard focus on the dark hero. */
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sand";
 
-/** Section 1: loading screen, then full-screen background video. The tagline is split into big words spread
- *  around a framed video window in the middle (first word top-left, middle words right,
- *  last word bottom-centre next to the short sentence). */
+/** Section 1: loading screen, then full-screen background video with the tagline as one large headline
+ *  (first word on line one, the rest on line two), and a short sentence and link beside it. */
 export default function Hero() {
-  // "Architecture that lasts" → ["Architecture", "that", "lasts"]. Works for any tagline length.
-  const words = site.tagline.split(" ");
-  const first = words[0];
-  const last = words.length > 1 ? words[words.length - 1] : "";
-  const middle = words.slice(1, -1).join(" ");
+  // "Architecture that lasts" → "Architecture" / "that lasts". Works for any tagline length.
+  const [first, ...others] = site.tagline.split(" ");
+  const rest = others.join(" ");
 
-  // Entrance order: first word → middle → last, then the window, sentence and button.
+  // Entrance order: line one → line two → sentence and link.
   const tFirst = 100;
-  const tMiddle = tFirst + first.length * STEP + 150;
-  const tLast = tMiddle + middle.length * STEP + 150;
-  const tRest = tLast + last.length * STEP + 100;
-
-  const word = `${serif.className} block font-normal leading-[0.85] tracking-[-0.02em] text-sand text-[clamp(46px,14vw,80px)] md:text-[clamp(60px,7.8vw,140px)]`;
+  const tRest = tFirst + first.length * STEP + 100;
+  const tText = tRest + rest.length * STEP + 100;
 
   return (
     <section className="relative min-h-[100svh] w-full overflow-hidden bg-ink text-white">
@@ -61,80 +55,43 @@ export default function Hero() {
         <LazyVideo className="h-full w-full origin-top-left scale-[1.15] object-cover" src="https://videos.pexels.com/video-files/32917086/14028793_2560_1440_30fps.mp4" eager />
       </div>
 
-      {/* Darken so the words and the window stand out */}
+      {/* Darken so the words stand out */}
       <div className="absolute inset-0 bg-black/45" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/55 to-transparent" aria-hidden="true" />
 
-      {/* Full tagline for screen readers and search engines; the spread-out words below are visual only */}
+      {/* Full tagline for screen readers and search engines; the large words below are visual only */}
       <h1 className="sr-only">{site.tagline}</h1>
 
-      <div
-        className="relative mx-auto grid min-h-[100svh] max-w-[1440px] grid-cols-1 content-center gap-y-6 px-5 pt-24 pb-8 sm:px-6
-                   md:grid-cols-12 md:grid-rows-[1fr_auto_1fr_auto] md:content-stretch md:gap-x-6 md:gap-y-0 md:px-10 md:pt-28 md:pb-10 2xl:max-w-[1680px]"
-      >
-        {/* First word — top left */}
-        <span aria-hidden="true" className={`${word} md:col-span-8 md:col-start-2 md:row-start-1 md:self-end md:pb-6`}>
-          <Letters text={first} start={tFirst} />
-        </span>
-
-        {/* Centre: framed video window — Phone full width · PC 4 of 12 columns */}
-        <div
-          className={`group relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-ink shadow-2xl md:col-span-4 md:col-start-5 md:row-start-2 ${REVEAL}`}
-          style={{ transitionDelay: `${tRest}ms` }}
-        >
-          {/* eager = starts downloading immediately; zoomed to crop out the ✦ mark */}
-          <LazyVideo
-            className="absolute inset-0 h-full w-full origin-top-left scale-[1.15] object-cover transition duration-700 group-hover:scale-[1.2] motion-reduce:transition-none motion-reduce:group-hover:scale-[1.15]"
-            src="https://videos.pexels.com/video-files/19728708/19728708-uhd_2560_1440_50fps.mp4"
-            eager
-          />
-          <div className="absolute inset-0 bg-ink/25" aria-hidden="true" />
-          <Link
-            href="/#about"
-            className={`absolute inset-0 flex items-center justify-center rounded-xl ${FOCUS}`}
-            aria-label="Watch our story"
-          >
-            <span
-              className={`${mono.className} flex items-center gap-2 border-b border-sand pb-1 text-xs uppercase tracking-[0.12em] text-sand transition group-hover:border-white group-hover:text-white`}
-            >
-              Our story <span aria-hidden="true">▶</span>
-            </span>
-          </Link>
-        </div>
-
-        {/* Middle word(s) — right of the window, sitting on its bottom edge; shares a left edge with the sentence */}
-        {middle && (
-          <span
-            aria-hidden="true"
-            className={`${word} justify-self-end md:col-span-4 md:col-start-9 md:row-start-2 md:self-end md:justify-self-start`}
-          >
-            <Letters text={middle} start={tMiddle} />
-          </span>
-        )}
-
-        {/* Last word — bottom centre */}
-        {last && (
-          <span aria-hidden="true" className={`${word} md:col-span-4 md:col-start-5 md:row-start-3 md:self-start md:pt-6`}>
-            <Letters text={last} start={tLast} />
-          </span>
-        )}
-
-        {/* Short sentence — next to the last word */}
+      <div className="relative mx-auto flex min-h-[100svh] max-w-[1440px] flex-col justify-end px-6 pb-14 pt-28 md:px-10 md:pb-16">
+        {/* Headline, on the same left edge as the rest of the page */}
         <p
-          style={{ transitionDelay: `${tRest + 150}ms` }}
-          className={`${sans.className} ${REVEAL} max-w-xs text-base leading-relaxed text-sand/90 md:col-span-3 md:col-start-9 md:row-start-3 md:self-start md:pt-8 2xl:text-lg`}
+          aria-hidden="true"
+          className={`${serif.className} whitespace-nowrap text-[clamp(46px,15.4vw,118px)] font-normal leading-[1.02] tracking-[-0.02em] text-sand md:text-[clamp(96px,11.5vw,184px)]`}
         >
-          Homes, workplaces and public spaces designed with lasting materials and quiet clarity.
+          <span className="block">
+            <Letters text={first} start={tFirst} />
+          </span>
+          {rest && (
+            <span className="block">
+              <Letters text={rest} start={tRest} />
+            </span>
+          )}
         </p>
 
-        {/* Bottom bar: scroll hint left */}
+        {/* Sentence and link, under a thin line */}
         <div
-          style={{ transitionDelay: `${tRest + 300}ms` }}
-          className={`${mono.className} ${REVEAL} hidden items-end gap-3 text-xs uppercase tracking-[0.12em] text-sand/70 md:col-span-2 md:row-start-4 md:flex`}
-          aria-hidden="true"
+          style={{ transitionDelay: `${tText}ms` }}
+          className={`${sans.className} ${REVEAL} mt-8 flex flex-col gap-6 border-t border-sand/35 pt-6 md:mt-10 md:flex-row md:items-center md:justify-between`}
         >
-          <span className="h-10 w-px animate-pulse bg-sand/70 motion-reduce:animate-none" />
-          Scroll
+          <p className="max-w-[46ch] text-base leading-relaxed text-sand md:text-lg">
+            Homes, workplaces and public spaces designed with lasting materials and quiet clarity.
+          </p>
+          <Link
+            href="/#about"
+            className={`inline-flex min-h-12 shrink-0 items-center self-start rounded-full border border-sand/60 px-7 text-base text-sand transition-colors hover:border-gold hover:bg-gold hover:text-ink md:self-auto ${FOCUS}`}
+          >
+            Our story
+          </Link>
         </div>
       </div>
       </HeroScroll>
